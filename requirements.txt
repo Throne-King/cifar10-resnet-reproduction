@@ -1,0 +1,10 @@
+# Core environment used for training and evaluation.
+# CUDA 12.8 wheels are required for the RTX 5070 Laptop GPU (Blackwell).
+torch==2.11.0+cu128
+torchvision==0.26.0+cu128
+numpy==2.2.6
+matplotlib==3.10.9
+Pillow==12.3.0
+scikit-learn==1.7.2
+pyarrow==25.0.1
+python-docx==1.2.0

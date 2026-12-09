@@ -1,0 +1,35 @@
+# datasets (regenerate with scripts; too large for git)
+data/*.npz
+data/*.parquet
+data/MNIST/
+data/cifar-10-batches-py/
+
+# vendored third-party libraries
+libs/
+
+# model checkpoints
+outputs/runs/*/*.pt
+outputs/repro/*/*.pt
+outputs/repro_v1_batchaug/**/*.pt
+
+# training logs
+outputs/logs/
+
+# legacy report (superseded by the reproduction report)
+report/legacy/
+
+# archives
+*.zip
+
+# python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+outputs/figures/
+outputs/runs/
+outputs/metrics/
+outputs/mnist_samples.png
+outputs/_front.txt
+outputs/_paper_cifar.txt
+data/meta.json
+data/split.json

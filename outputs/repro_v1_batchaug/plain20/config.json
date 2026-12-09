@@ -1,0 +1,23 @@
+{
+  "paper": "He et al., Deep Residual Learning for Image Recognition, CVPR 2016",
+  "protocol": "Sec. 4.2 CIFAR-10",
+  "depth": 20,
+  "plain": true,
+  "option": "A",
+  "params": 269722,
+  "iters": 64000,
+  "batch_size": 128,
+  "lr": 0.1,
+  "momentum": 0.9,
+  "weight_decay": 0.0001,
+  "milestones": [
+    32000,
+    48000
+  ],
+  "mean_subtract": true,
+  "amp": false,
+  "seed": 2026,
+  "device": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "train_size": 50000,
+  "test_size": 10000
+}
