@@ -33,3 +33,6 @@ outputs/_front.txt
 outputs/_paper_cifar.txt
 data/meta.json
 data/split.json
+
+# superseded small-data study (kept locally only)
+legacy/
