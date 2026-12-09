@@ -5,8 +5,8 @@
 第 4.2 节的协议，在 CIFAR-10 上复现 ResNet-20/32/56，并用同深度的 plain 网络
 复现论文 Fig. 1 / Fig. 6 的“退化现象”。
 
-完整报告：[DOCX](report/深度学习期中作业_报告_复现版.docx) /
-[PDF](report/深度学习期中作业_报告_复现版.pdf)；复现说明：[docs/REPRODUCTION.md](docs/REPRODUCTION.md)。
+完整报告：[DOCX](report/03班_24050736_倪宇臣_深度学习期中报告.docx) /
+[PDF](report/03班_24050736_倪宇臣_深度学习期中报告.pdf)；复现说明：[docs/REPRODUCTION.md](docs/REPRODUCTION.md)。
 
 ## 结果
 

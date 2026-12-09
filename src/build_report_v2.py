@@ -16,7 +16,7 @@ from docx.shared import Cm, Pt, RGBColor
 ROOT = Path(__file__).resolve().parents[1]
 REPRO = ROOT / "outputs" / "repro"
 FIGS = REPRO / "figs"
-OUT_DOCX = ROOT / "report" / "深度学习期中作业_报告_复现版.docx"
+OUT_DOCX = ROOT / "report" / "03班_24050736_倪宇臣_深度学习期中报告.docx"
 
 NAVY = RGBColor(0x1F, 0x3A, 0x5F)
 GRAY = RGBColor(0x59, 0x59, 0x59)
@@ -179,7 +179,7 @@ def formula(text, number):
             run.font.superscript = True
         else:
             run = p.add_run(part)
-        set_run_font(run, size=11.5, italic=True, latin="Cambria Math", east=BODY_FONT)
+        set_run_font(run, size=11.5, italic=True, latin=LATIN_FONT, east=BODY_FONT)
     run2 = p.add_run(f"    ({number})")
     set_run_font(run2, size=10.5)
 
@@ -272,8 +272,14 @@ def cover() -> None:
     run = p.add_run("DATA  ·  MODEL  ·  LOSS  ·  HYPERPARAMETERS")
     set_run_font(run, size=10.5, color=BLUE_GRAY(), east=BODY_FONT)
 
-    for _ in range(6):
+    for _ in range(5):
         doc.add_paragraph()
+
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = p.add_run("班级：03 班　　学号：24050736　　姓名：倪宇臣")
+    set_run_font(run, size=12, color=GRAY, east=HEAD_FONT)
+    p.paragraph_format.space_after = Pt(6)
 
     for text in ("提交邮箱：1285569362@qq.com",
                  "代码、训练日志与全部图表随报告一并提交"):
