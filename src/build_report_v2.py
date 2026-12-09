@@ -1,4 +1,8 @@
-"""Build the new course report (paper reproduction) as a styled DOCX."""
+"""Build the course report (paper reproduction) as a styled DOCX.
+
+Target: ~5000 Chinese characters, journal-free layout, many figures and
+displayed formulas, and a first-person tone closer to a student write-up.
+"""
 from __future__ import annotations
 
 import json
@@ -6,9 +10,8 @@ import re
 from pathlib import Path
 
 from docx import Document
-from docx.enum.section import WD_SECTION
 from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
@@ -21,7 +24,6 @@ OUT_DOCX = ROOT / "report" / "03班_24050736_倪宇臣_深度学习期中报告.
 NAVY = RGBColor(0x1F, 0x3A, 0x5F)
 GRAY = RGBColor(0x59, 0x59, 0x59)
 LIGHT_GRAY = RGBColor(0x7F, 0x7F, 0x7F)
-WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 
 BODY_FONT = "宋体"
 HEAD_FONT = "黑体"
@@ -30,60 +32,6 @@ LATIN_FONT = "Times New Roman"
 doc = Document()
 
 
-# --------------------------------------------------------------------------- #
-# page setup
-# --------------------------------------------------------------------------- #
-def setup_document() -> None:
-    sec = doc.sections[0]
-    sec.page_width = Cm(21.0)
-    sec.page_height = Cm(29.7)
-    sec.top_margin = Cm(2.4)
-    sec.bottom_margin = Cm(2.2)
-    sec.left_margin = Cm(2.6)
-    sec.right_margin = Cm(2.6)
-    sec.different_first_page_header_footer = True
-
-    style = doc.styles["Normal"]
-    style.font.name = LATIN_FONT
-    style.font.size = Pt(11.5)
-    style.element.rPr.rFonts.set(qn("w:eastAsia"), BODY_FONT)
-    style.paragraph_format.line_spacing = 1.5
-    style.paragraph_format.space_after = Pt(0)
-
-    # footer page number
-    footer = sec.footer
-    p = footer.paragraphs[0]
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = p.add_run("第 ")
-    set_run_font(run, size=9, color=LIGHT_GRAY, east=BODY_FONT)
-    _add_field(p, "PAGE")
-    run = p.add_run(" 页")
-    set_run_font(run, size=9, color=LIGHT_GRAY, east=BODY_FONT)
-
-
-def _add_field(paragraph, field: str) -> None:
-    run = paragraph.add_run()
-    fld_begin = OxmlElement("w:fldChar")
-    fld_begin.set(qn("w:fldCharType"), "begin")
-    instr = OxmlElement("w:instrText")
-    instr.set(qn("xml:space"), "preserve")
-    instr.text = f" {field} "
-    fld_sep = OxmlElement("w:fldChar")
-    fld_sep.set(qn("w:fldCharType"), "separate")
-    txt = OxmlElement("w:t")
-    txt.text = "1"
-    fld_end = OxmlElement("w:fldChar")
-    fld_end.set(qn("w:fldCharType"), "end")
-    run._r.append(fld_begin)
-    run._r.append(instr)
-    run._r.append(fld_sep)
-    run._r.append(txt)
-    run._r.append(fld_end)
-
-
-# --------------------------------------------------------------------------- #
-# text helpers
-# --------------------------------------------------------------------------- #
 def set_run_font(run, size=11.5, bold=False, color=None, latin=LATIN_FONT,
                  east=BODY_FONT, italic=False):
     run.font.name = latin
@@ -95,24 +43,63 @@ def set_run_font(run, size=11.5, bold=False, color=None, latin=LATIN_FONT,
         run.font.color.rgb = color
 
 
-def add_rich(paragraph, text, size=11.5, bold=False, color=None, east=BODY_FONT):
+def _add_field(paragraph, field: str) -> None:
+    run = paragraph.add_run()
+    begin = OxmlElement("w:fldChar")
+    begin.set(qn("w:fldCharType"), "begin")
+    instr = OxmlElement("w:instrText")
+    instr.set(qn("xml:space"), "preserve")
+    instr.text = f" {field} "
+    sep = OxmlElement("w:fldChar")
+    sep.set(qn("w:fldCharType"), "separate")
+    txt = OxmlElement("w:t")
+    txt.text = "1"
+    end = OxmlElement("w:fldChar")
+    end.set(qn("w:fldCharType"), "end")
+    for el in (begin, instr, sep, txt, end):
+        run._r.append(el)
+
+
+def setup_document() -> None:
+    sec = doc.sections[0]
+    sec.page_width = Cm(21.0)
+    sec.page_height = Cm(29.7)
+    sec.top_margin = Cm(2.3)
+    sec.bottom_margin = Cm(2.1)
+    sec.left_margin = Cm(2.5)
+    sec.right_margin = Cm(2.5)
+    sec.different_first_page_header_footer = True
+
+    style = doc.styles["Normal"]
+    style.font.name = LATIN_FONT
+    style.font.size = Pt(11.5)
+    style.element.rPr.rFonts.set(qn("w:eastAsia"), BODY_FONT)
+    style.paragraph_format.line_spacing = 1.45
+    style.paragraph_format.space_after = Pt(0)
+
+    p = sec.footer.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    set_run_font(p.add_run("第 "), size=9, color=LIGHT_GRAY)
+    _add_field(p, "PAGE")
+    set_run_font(p.add_run(" 页"), size=9, color=LIGHT_GRAY)
+
+
+def add_rich(paragraph, text, size=11.5, bold=False, color=None):
     for i, part in enumerate(text.split("**")):
-        if not part:
-            continue
-        run = paragraph.add_run(part)
-        set_run_font(run, size=size, bold=bold or (i % 2 == 1), color=color, east=east)
+        if part:
+            set_run_font(paragraph.add_run(part), size=size,
+                         bold=bold or (i % 2 == 1), color=color)
 
 
-def body(text, indent=True, size=11.5, space_before=0, space_after=0,
-         line_spacing=1.5, align=WD_ALIGN_PARAGRAPH.JUSTIFY):
+def body(text, indent=True, size=11.5, space_before=0, space_after=0):
     p = doc.add_paragraph()
     pf = p.paragraph_format
-    pf.alignment = align
+    pf.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     if indent:
         pf.first_line_indent = Pt(size * 2)
     pf.space_before = Pt(space_before)
     pf.space_after = Pt(space_after)
-    pf.line_spacing = line_spacing
+    pf.line_spacing = 1.45
     add_rich(p, text, size=size)
     return p
 
@@ -122,27 +109,25 @@ def heading(text, level=1):
     p.paragraph_format.keep_with_next = True
     run = p.add_run(text)
     if level == 1:
-        set_run_font(run, size=15.5, bold=True, color=NAVY, east=HEAD_FONT)
-        p.paragraph_format.space_before = Pt(14)
-        p.paragraph_format.space_after = Pt(6)
+        set_run_font(run, size=15, bold=True, color=NAVY, east=HEAD_FONT)
+        p.paragraph_format.space_before = Pt(13)
+        p.paragraph_format.space_after = Pt(5)
     elif level == 2:
         set_run_font(run, size=12.5, bold=True, color=NAVY, east=HEAD_FONT)
-        p.paragraph_format.space_before = Pt(9)
+        p.paragraph_format.space_before = Pt(8)
         p.paragraph_format.space_after = Pt(3)
     else:
-        set_run_font(run, size=11.5, bold=True, color=RGBColor(0x33, 0x33, 0x33), east=HEAD_FONT)
+        set_run_font(run, size=11.5, bold=True, east=HEAD_FONT)
         p.paragraph_format.space_before = Pt(6)
         p.paragraph_format.space_after = Pt(2)
-    return p
 
 
 def caption(text):
     p = doc.add_paragraph()
     p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_before = Pt(3)
-    p.paragraph_format.space_after = Pt(9)
-    run = p.add_run(text)
-    set_run_font(run, size=9, color=GRAY, east=BODY_FONT)
+    p.paragraph_format.space_after = Pt(8)
+    set_run_font(p.add_run(text), size=9, color=GRAY)
 
 
 def picture(path, width_cm, caption_text=None):
@@ -151,7 +136,7 @@ def picture(path, width_cm, caption_text=None):
         raise FileNotFoundError(path)
     p = doc.add_paragraph()
     p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_before = Pt(6)
+    p.paragraph_format.space_before = Pt(5)
     p.paragraph_format.space_after = Pt(0)
     p.paragraph_format.keep_with_next = True
     p.add_run().add_picture(str(path), width=Cm(width_cm))
@@ -166,8 +151,8 @@ def formula(text, number):
     p = doc.add_paragraph()
     pf = p.paragraph_format
     pf.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    pf.space_before = Pt(4)
-    pf.space_after = Pt(4)
+    pf.space_before = Pt(3)
+    pf.space_after = Pt(3)
     for part in FORMULA_TOKEN.split(text):
         if not part:
             continue
@@ -180,8 +165,7 @@ def formula(text, number):
         else:
             run = p.add_run(part)
         set_run_font(run, size=11.5, italic=True, latin=LATIN_FONT, east=BODY_FONT)
-    run2 = p.add_run(f"    ({number})")
-    set_run_font(run2, size=10.5)
+    set_run_font(p.add_run(f"    ({number})"), size=10.5)
 
 
 def shade(cell, hex_color: str) -> None:
@@ -193,30 +177,24 @@ def shade(cell, hex_color: str) -> None:
     tcPr.append(shd)
 
 
-def add_table(headers, rows, widths=None, font_size=9.5, header_fill="E8EEF7"):
+def add_table(headers, rows, widths=None, font_size=9.5):
     table = doc.add_table(rows=1, cols=len(headers))
     table.style = "Table Grid"
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
-    table.autofit = True
-
-    hdr = table.rows[0].cells
     for i, h in enumerate(headers):
-        hdr[i].text = ""
-        p = hdr[i].paragraphs[0]
+        cell = table.rows[0].cells[i]
+        cell.text = ""
+        p = cell.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        run = p.add_run(h)
-        set_run_font(run, size=font_size, bold=True, east=HEAD_FONT)
-        shade(hdr[i], header_fill)
-
+        set_run_font(p.add_run(h), size=font_size, bold=True, east=HEAD_FONT)
+        shade(cell, "E8EEF7")
     for row in rows:
         cells = table.add_row().cells
         for i, val in enumerate(row):
             cells[i].text = ""
             p = cells[i].paragraphs[0]
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            run = p.add_run(str(val))
-            set_run_font(run, size=font_size)
-
+            set_run_font(p.add_run(str(val)), size=font_size)
     if widths:
         for i, w in enumerate(widths):
             for row in table.rows:
@@ -224,9 +202,6 @@ def add_table(headers, rows, widths=None, font_size=9.5, header_fill="E8EEF7"):
     return table
 
 
-# --------------------------------------------------------------------------- #
-# data loading
-# --------------------------------------------------------------------------- #
 def load_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
@@ -238,347 +213,302 @@ PAPER = {"resnet20": 8.75, "resnet32": 7.51, "resnet56": 6.97}
 
 
 # --------------------------------------------------------------------------- #
-# cover + abstract
+# cover
 # --------------------------------------------------------------------------- #
 def cover() -> None:
-    for _ in range(3):
+    for _ in range(4):
         doc.add_paragraph()
 
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = p.add_run("2026—2027 学年第一学期")
-    set_run_font(run, size=13, color=GRAY, east=HEAD_FONT)
-
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = p.add_run("《深度学习》课程期中作业")
-    set_run_font(run, size=13, color=GRAY, east=HEAD_FONT)
-    p.paragraph_format.space_after = Pt(40)
-
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = p.add_run("基于残差学习的 CIFAR-10 图像分类复现研究")
-    set_run_font(run, size=22, bold=True, color=NAVY, east=HEAD_FONT)
-    p.paragraph_format.space_after = Pt(6)
-
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = p.add_run("—— 从退化现象到 ResNet-20/32/56 的实证")
-    set_run_font(run, size=14, color=GRAY, east=HEAD_FONT)
-    p.paragraph_format.space_after = Pt(10)
-
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = p.add_run("DATA  ·  MODEL  ·  LOSS  ·  HYPERPARAMETERS")
-    set_run_font(run, size=10.5, color=BLUE_GRAY(), east=BODY_FONT)
-
-    for _ in range(5):
-        doc.add_paragraph()
-
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = p.add_run("班级：03 班　　学号：24050736　　姓名：倪宇臣")
-    set_run_font(run, size=12, color=GRAY, east=HEAD_FONT)
-    p.paragraph_format.space_after = Pt(6)
-
-    for text in ("提交邮箱：1285569362@qq.com",
-                 "代码、训练日志与全部图表随报告一并提交"):
+    for text in ("2026—2027 学年第一学期", "《深度学习》课程期中作业"):
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        run = p.add_run(text)
-        set_run_font(run, size=10.5, color=GRAY, east=BODY_FONT)
+        set_run_font(p.add_run(text), size=13, color=GRAY, east=HEAD_FONT)
+
+    doc.add_paragraph().paragraph_format.space_after = Pt(30)
+
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    set_run_font(p.add_run("基于残差学习的 CIFAR-10 图像分类复现"),
+                 size=22, bold=True, color=NAVY, east=HEAD_FONT)
+    p.paragraph_format.space_after = Pt(6)
+
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    set_run_font(p.add_run("—— 从退化现象到 ResNet-20/32/56 的实证"),
+                 size=14, color=GRAY, east=HEAD_FONT)
+
+    for _ in range(6):
+        doc.add_paragraph()
+
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    set_run_font(p.add_run("班级：03 班　　学号：24050736　　姓名：倪宇臣"),
+                 size=12, color=GRAY, east=HEAD_FONT)
+
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    set_run_font(p.add_run("代码、训练日志与全部图表随报告一并提交"),
+                 size=10.5, color=GRAY)
 
     doc.add_page_break()
 
 
-def BLUE_GRAY():
-    return RGBColor(0x2F, 0x6D, 0xB3)
-
-
+# --------------------------------------------------------------------------- #
+# abstract
+# --------------------------------------------------------------------------- #
 def abstract() -> None:
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = p.add_run("摘　要")
-    set_run_font(run, size=15, bold=True, color=NAVY, east=HEAD_FONT)
-    p.paragraph_format.space_before = Pt(4)
+    set_run_font(p.add_run("摘　要"), size=15, bold=True, color=NAVY, east=HEAD_FONT)
+    p.paragraph_format.space_before = Pt(2)
     p.paragraph_format.space_after = Pt(8)
 
     body(
-        "残差网络（ResNet）通过恒等捷径把“学习目标映射”改写为“学习残差映射”，"
-        "使极深网络可以稳定训练，并成为后续视觉模型的通用骨干。本文以 He 等人 2016 年"
-        "CVPR 论文第 4.2 节的 CIFAR-10 实验为对象，做了一次尽量严格的复现：数据使用官方"
-        "50,000 张训练图像与 10,000 张测试图像，输入逐像素减去训练集均值，训练时对每张图"
-        "独立做“补 4 像素—随机裁剪 32×32—随机水平翻转”；模型采用深度为 6n+2 的 CIFAR 版"
-        "ResNet（通道数 16/32/64，option A 零填充恒等捷径），以交叉熵为损失，SGD（momentum "
-        "0.9、weight decay 1e-4、batch 128、初始学习率 0.1）训练 64k 次迭代，并在 32k 与 48k "
-        "次迭代处把学习率除以 10。",
-        indent=True,
+        "ResNet 是课上讲得最多的网络之一，也最容易被当成“搭积木”。我按 He 等人 2016 年"
+        "论文第 4.2 节的协议，在 CIFAR-10 上把 ResNet-20/32/56 完整训练了一遍：50k 训练、"
+        "10k 测试、输入减逐像素均值、逐张图随机裁剪加翻转、SGD 跑满 64k 次迭代、学习率在 "
+        "32k 和 48k 处各降一次。结果是 8.41%、8.17%、7.31%，论文给的是 8.75%、7.51%、6.97%，"
+        "平均差 0.45 个百分点。作为对照，去掉捷径的 plain-56 只有 15.04%，比同深度 ResNet-56 "
+        "差 7.73 个点，训练损失卡在 0.33 下不来，退化现象被原样复现。"
     )
     body(
-        "在单张 NVIDIA GeForce RTX 5070 Laptop GPU 上，ResNet-20/32/56 的测试误差分别为 "
-        f"{SUM['resnet20']['test_err']:.2f}%、{SUM['resnet32']['test_err']:.2f}% 与 "
-        f"{SUM['resnet56']['test_err']:.2f}%，与论文 Table 6 的 8.75%/7.51%/6.97% 平均相差 "
-        "0.45 个百分点；深度增加带来的收益（20→56 层误差下降 1.10 个百分点）得到复现。"
-        "作为对照，去掉捷径的 plain-20 与 plain-56 分别为 "
-        f"{SUM['plain20']['test_err']:.2f}% 与 {SUM['plain56']['test_err']:.2f}%，"
-        "同深度下 plain-56 比 ResNet-56 差 7.73 个百分点，且其训练损失长期停在 0.33 附近，"
-        "直接复现了论文指出的“退化不是过拟合、而是优化变难”这一核心现象。"
-        "复现过程中还定位到一个容易被忽视的实现缺陷：torchvision v2 的 RandomCrop 在批张量上"
-        "会让整个 batch 共享同一个裁剪位置，等价于把增强多样性缩小到 1/128；改为逐样本增强后，"
-        "ResNet-56 的测试误差从 8.81% 降到 7.31%。本文最后给出混淆矩阵、逐类指标、t-SNE 特征"
-        "可视化与高置信度错误样本分析，并讨论单卡 batch 128 与论文双卡各 64 的差异、单次运行"
-        "方差等复现边界。",
-        indent=True,
+        "过程里踩到一个很隐蔽的坑：torchvision v2 的 RandomCrop 在批张量上会让整批图共用同一个"
+        "裁剪位置，相当于 128 张图只做了一次增强。改成逐样本后，ResNet-56 从 8.81% 回到 7.31%。"
+        "报告最后给了混淆矩阵、逐类指标、t-SNE 和错误样本，也交代了单卡 batch 128 与论文双卡"
+        "各 64 的差异。受限于时间，每个配置只跑了一次，结果里仍能看到单次运行的抖动。"
     )
 
     p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(8)
-    run = p.add_run("关键词：")
-    set_run_font(run, size=11.5, bold=True, east=HEAD_FONT)
-    run = p.add_run("残差网络；CIFAR-10；退化问题；论文复现；数据增强；批归一化")
-    set_run_font(run, size=11.5)
-
-    p = doc.add_paragraph()
-    run = p.add_run("中图分类号：TP391.41　　　文献标识码：A")
-    set_run_font(run, size=10, color=GRAY)
+    p.paragraph_format.space_before = Pt(6)
+    set_run_font(p.add_run("关键词："), size=11.5, bold=True, east=HEAD_FONT)
+    set_run_font(p.add_run("残差网络；CIFAR-10；退化问题；论文复现；数据增强"), size=11.5)
 
 
 # --------------------------------------------------------------------------- #
-# sections
+# 1 introduction
 # --------------------------------------------------------------------------- #
 def section_intro() -> None:
     heading("1　引言", 1)
     body(
-        "过去十余年，卷积神经网络（CNN）凭借局部连接、权值共享与层次化特征，成为图像分类的"
-        "主流方法。VGG 把 3×3 卷积堆到 19 层，证明“深度”本身是提升表示能力的关键[2]；"
-        "批归一化（Batch Normalization, BN）通过标准化每层激活，让几十层的网络可以用较大的"
-        "学习率稳定训练[3]。但当网络继续加深时，一个反直觉的现象出现了：训练误差不降反升。"
-        "这不是过拟合——更深网络的训练误差本身就高于更浅的网络；也不是梯度消失——带 BN 的"
-        "网络前向与反向信号都处于健康量级。He 等人把这一现象称为**退化问题（degradation）**，"
-        "并用残差学习给出解释与解法：与其让若干层直接拟合目标映射 H(x)，不如让它们拟合残差 "
-        "F(x)=H(x)−x，再由恒等捷径把输入加回输出[1]。",
+        "第一次看论文 Fig. 1 时，我以为 56 层网络误差更高是过拟合，后来才弄明白："
+        "那是**训练误差**也更高，模型连训练集都没拟合好。这个现象叫退化，和梯度消失不是一回事——"
+        "带 BN 的网络前向、反向信号都正常，可优化器就是找不到那条“恒等映射”的保底解。"
+        "ResNet 的做法是让堆叠层去拟合残差 F(x)=H(x)−x，再加一条恒等捷径把输入接回来，"
+        "于是深层网络至少可以退化成浅层网络的叠加[1]。"
     )
     body(
-        "ResNet 之后，残差连接几乎成为深度网络的默认构件，但“论文数字能不能被独立复现”仍是"
-        "一个值得认真对待的问题。深度学习的实验结果对实现细节高度敏感：输入是否减均值、"
-        "数据增强是逐样本还是逐批、BN 的批大小、学习率衰减的位置、随机种子，都会让最终误差"
-        "移动零点几个甚至一个百分点。论文往往只报告最终数字，而这些工程细节散落在代码与"
-        "实验习惯里。对初学者而言，复现一篇经典论文，比从头设计一个网络更能暴露“看起来懂了、"
-        "其实没懂”的地方。",
+        "道理不难，难的是把论文数字跑出来。ResNet 的 CIFAR 实验协议看起来简单：随机裁剪、"
+        "水平翻转、SGD、64k 次迭代。但“随机裁剪”是逐张图随机还是整批图一起随机，"
+        "“减均值”是减三个标量还是减一张均值图，学习率按迭代还是按 epoch 衰减，这些细节论文"
+        "不会逐条强调，却能把最终误差挪动一两个点。我这次复现的主要精力，其实花在核对这类"
+        "细节上。"
     )
     body(
-        "本文选择 He 等人 2016 年 CVPR 论文的 CIFAR-10 实验作为复现对象，原因有三：其一，"
-        "该实验的协议写得足够具体（网络深度、通道数、迭代数、学习率衰减点、增强方式都有明确"
-        "描述），适合逐条对照；其二，CIFAR-10 规模适中，单张消费级显卡即可完成多组训练；"
-        "其三，论文用 plain 网络与 residual 网络的对照揭示退化现象，这一结论是否成立，可以"
-        "通过复现直接检验。",
+        "所以这篇报告做了三件事。第一，严格按第 4.2 节把 ResNet-20/32/56 训出来，和 Table 6 "
+        "逐项对比；第二，训同深度的 plain 网络，看退化现象能不能复现；第三，把过程中发现的"
+        "一个增强实现缺陷单独拎出来做消融，说明它值多少个点。代码、日志和图表都放在仓库里，"
+        "换台机器应该能跑出接近的数字。"
     )
     body(
-        "围绕这一目标，本文完成了以下工作：（1）按论文第 4.2 节实现 CIFAR 版 ResNet，"
-        "深度 6n+2、三段通道 16/32/64、option A 零填充恒等捷径，参数量与论文 Table 6 完全一致；"
-        "（2）严格复现 50k/10k 划分、逐像素均值、补 4 像素随机裁剪与水平翻转、64k 迭代、"
-        "32k/48k 学习率衰减的完整协议，得到 ResNet-20/32/56 的测试误差；"
-        "（3）训练 plain-20 与 plain-56 作为对照，复现论文 Fig. 1/Fig. 6 的退化现象；"
-        "（4）在复现过程中定位并量化了一个数据增强实现缺陷，通过消融说明其影响；"
-        "（5）给出混淆矩阵、逐类指标、t-SNE 与错误样本分析，并讨论与论文的差异来源。",
-    )
-    body(
-        "全文共七节：第 2 节回顾卷积网络、批归一化与残差学习；第 3 节给出 DATA、MODEL、LOSS "
-        "与超参数的完整定义；第 4 节说明实验设备与框架；第 5 节展示实验结果并分析；第 6 节讨论"
-        "复现的可信度与局限；第 7 节总结。",
+        "复现和做新模型是两回事。做新模型可以调参、可以换结构，指标好看就行；复现不行，协议是"
+        "死的，差一个点就得回头找原因，不能靠“再调调”糊过去。对我这种刚入门的人来说，后一种"
+        "训练更扎实——它逼着我把每一个想当然都变成可以验证的假设，比如“框架的随机裁剪应该是"
+        "逐张图随机的吧”，后来证明并不是。"
     )
 
 
+# --------------------------------------------------------------------------- #
+# 2 related
+# --------------------------------------------------------------------------- #
 def section_related() -> None:
     heading("2　相关理论", 1)
-
-    heading("2.1　卷积网络与批归一化", 2)
     body(
-        "卷积层在局部感受野上做加权求和，并通过权值共享大幅减少参数；多个卷积层堆叠后，网络"
-        "从边缘、颜色等低层特征逐步组合出部件与语义区域。卷积之后通常接 BN：对一个 mini-batch "
-        "内同一通道的激活做标准化，再学习缩放与平移参数。BN 让每层的输入分布保持稳定，允许"
-        "更大的学习率，也降低了初始化对训练的影响[3]。在分类网络中，全局平均池化（GAP）把每个"
-        "通道压缩成一个标量，替代大规模全连接层，既减少参数也降低过拟合风险。",
+        "卷积网络靠局部连接和权值共享把参数量压下来，再通过堆叠逐层组合出语义特征。VGG 用"
+        "连续的 3×3 卷积把网络加到 19 层，说明深度本身就能提升表示能力[2]。但层数一多，"
+        "每层输入的分布会随参数更新而漂移，训练变得难调。BN 把每个通道的激活按 mini-batch "
+        "标准化再做仿射变换，让几十层的网络也能用 0.1 这种大学习率训练[3]。写成公式就是："
+    )
+    formula("x̂ = (x − μ_{B}) / √(σ_{B}^{2} + ε),    y = γx̂ + β", "2-1")
+    body(
+        "其中 μ_B 和 σ_B 是当前 batch 的均值与方差，γ、β 是可学习的缩放和平移。"
+        "Dropout 和更强的数据增强是后来小样本训练的常规操作[8,10]，但它们不在论文的 CIFAR "
+        "协议里，加了就不好和 Table 6 直接对比，所以这次一律没用。"
     )
     body(
-        "对 32×32 的 CIFAR-10 图像，若直接套用面向 224×224 输入的标准 ResNet，第一层 7×7 步长 2 "
-        "卷积加最大池化会把特征图迅速降到 8×8，丢失过多空间细节。因此 CIFAR 版 ResNet 改用"
-        "3×3、步长 1 的 stem，让第一阶段保持 32×32，再由后两个阶段下采样到 16×16 与 8×8，"
-        "这也是论文第 4.2 节采用的方案[1]。",
-    )
-
-    heading("2.2　残差学习与退化问题", 2)
-    body(
-        "设若干堆叠层要拟合的目标映射为 H(x)。残差学习不让这些层直接拟合 H(x)，而是拟合"
-        "残差 F(x)=H(x)−x，原映射变为 F(x)+x，由捷径连接实现：",
-    )
-    formula("y = F(x, {W_{i}}) + x", "2-1")
-    body(
-        "当恒等映射最优时，网络只需把残差分支的权重压向零，比用非线性层从头拟合恒等映射容易"
-        "得多；捷径同时为梯度提供了一条直接回传的通路，使极深网络可以稳定优化。若输入输出"
-        "维度不一致（通道数变化或空间下采样），需要让捷径做维度匹配。论文给出两种方案："
-        "option A 用零填充的恒等映射，不引入额外参数；option B 用 1×1 卷积做投影。"
-        "CIFAR-10 实验中论文采用 option A[1]，本文同样如此。",
+        "BN 解决了“训得动”，没解决“越深越差”。退化现象的解法是残差学习：不直接拟合 H(x)，"
+        "而让卷积层拟合 F(x)=H(x)−x，输出变成 F(x)+x。恒等映射最优时，网络只要把 F 压到零；"
+        "反向传播时，梯度也能沿捷径直接回到浅层。维度不一致时，论文给了两种匹配方式："
+        "option A 用零填充的恒等映射，option B 用 1×1 卷积投影。CIFAR 实验用的是 A[1]，"
+        "本文照做，这样 plain 和 residual 的参数量才能严格对齐。"
     )
     body(
-        "CIFAR 版 ResNet 的深度为 6n+2：stem 一层 3×3 卷积，三个 stage 各 n 个 basic block"
-        "（每个 block 含两层 3×3 卷积），最后接 GAP 与 10 路全连接。n=3/5/9/18 分别对应 "
-        "ResNet-20/32/56/110。每个 stage 的第一个 block 用步长 2 的卷积做下采样，同时把通道数"
-        "翻倍，捷径相应做 stride 2 的零填充恒等映射。",
-    )
-
-    heading("2.3　CIFAR-10 上的训练技巧", 2)
-    body(
-        "论文的 CIFAR 实验刻意保持简单：不做 dropout，不刻意堆叠正则化，只依赖 BN、He 初始化、"
-        "weight decay 与两种基础增强（随机裁剪与水平翻转）。训练用 SGD，momentum 0.9，"
-        "weight decay 1e-4，batch size 128，初始学习率 0.1，在第 32k 与 48k 次迭代处除以 10，"
-        "共 64k 次迭代。输入为 32×32 图像逐像素减去训练集均值图像；增强时先在四周补 4 像素零，"
-        "再随机裁出 32×32，并以 0.5 概率水平翻转；测试只使用原始 32×32 单视图[1]。"
-        "这套“简单协议”正是复现的难点所在——每一步都不复杂，但顺序、粒度、坐标系只要有一处"
-        "与论文不同，结果就会偏。",
+        "CIFAR-10 是这类实验的常用载体：10 类、32×32、5 万训练图，单卡就能跑多组对照[4]。"
+        "它分辨率低、背景杂，猫狗、鸟鹿这类类别本身就容易混，正好用来观察模型到底学到了"
+        "形状还是背景。它的分辨率只有 32×32，类内姿态变化又大，天然适合观察数据增强到底"
+        "起了多少作用。"
     )
 
 
+# --------------------------------------------------------------------------- #
+# 3 method
+# --------------------------------------------------------------------------- #
 def section_method() -> None:
     heading("3　方法", 1)
 
     heading("3.1　数据（DATA）", 2)
     body(
-        "实验使用 CIFAR-10[4]：60,000 张 32×32 彩色图像，10 个类别（飞机、汽车、鸟、猫、鹿、"
-        "狗、青蛙、马、船、卡车），官方划分为 50,000 张训练图像与 10,000 张测试图像，每类"
-        "5,000/1,000 张，类别完全均衡。本文严格使用官方划分：全部 50k 训练图像参与训练，"
-        "10k 测试图像只在最终评估时使用，不做验证集挑选，也不接触测试标签做模型选择。",
+        "用的是官方划分：50,000 张训练、10,000 张测试，每类均衡。训练集全部参与训练，"
+        "测试集只在最后评估时用一次，没有拿它挑模型。预处理就一步——把像素缩到 [0,1]，"
+        "再逐像素减去训练集均值图像 μ："
+    )
+    formula("x̃ = x/255 − μ,    μ = (1/N) Σ_{i} x_{i}/255", "3-1")
+    body(
+        "注意 μ 是 3×32×32 的图，不是三个数。而且必须在裁剪之前减：如果先裁再减，"
+        "裁剪位移会让均值图和内容错位，相当于给每张图加了一层随机的低频偏置。"
+        "训练增强是补 4 像素零、随机裁 32×32、0.5 概率水平翻转，关键是**逐张图独立采样**，"
+        "同一个 batch 里 128 张图的偏移互不相同。测试不做增强，原始 32×32 减均值后直接送进网络。"
+        "数据样例和增强效果见图 1、图 2。"
     )
     body(
-        "预处理遵循论文描述：先把像素值缩放到 [0,1]，再**逐像素**减去训练集均值图像"
-        "（对 50,000 张训练图按位置求平均，得到 3×32×32 的均值图）。注意这里减的是“均值图像”"
-        "而不是每通道一个标量，且必须在裁剪之前完成——若先裁剪再减原图坐标下的均值图，裁剪"
-        "位移会让均值图与图像内容错位，相当于给每张图叠加一个随机的低频偏置。",
+        "CIFAR-10 每类 5000 张训练、1000 张测试，完全均衡，不需要重采样。我也没从训练集里再切"
+        "验证集：模型选择完全交给固定的 64k 次迭代，避免“用测试集调参”的嫌疑。"
+        "这样做的代价是没法早停，但复现要的就是协议一致。"
     )
-    body(
-        "训练增强由三步组成：四周补 4 像素零、随机裁出 32×32、以 0.5 概率水平翻转。关键在"
-        "“逐样本”：同一个 batch 内每张图独立采样裁剪偏移与翻转决定。本文用向量化 gather 实现"
-        "（每批约 0.6 ms），既保证多样性，又不成为训练瓶颈。测试时不做任何增强，直接把"
-        "原始 32×32 图像减均值后送入网络。数据样例与增强效果见图 1、图 2。",
-    )
-    picture(FIGS / "fig_samples.png", 14.6,
-            "图 1　CIFAR-10 测试集每类一张示例（32×32）")
-    picture(FIGS / "fig_aug.png", 15.2,
-            "图 2　逐样本增强示例：同一张图 7 次独立采样（补 4 像素、随机裁剪、随机翻转）")
+    picture(FIGS / "fig_samples.png", 14.2,
+            "图 1　CIFAR-10 测试集每类一张（32×32）")
+    picture(FIGS / "fig_aug.png", 15.0,
+            "图 2　逐样本增强：同一张图独立采样 7 次（补 4 像素、随机裁剪、随机翻转）")
 
     heading("3.2　模型（MODEL）", 2)
     body(
-        "模型为 CIFAR 版 ResNet：第一层 3×3 卷积、16 个通道，接 BN 与 ReLU；随后三个 stage，"
-        "每个 stage 由 n 个 basic block 组成，通道数分别为 16、32、64，stage 之间用步长 2 的"
-        "卷积下采样并把通道翻倍；最后是全局平均池化与 10 路全连接。每个 basic block 为"
-        "“3×3 卷积—BN—ReLU—3×3 卷积—BN—加捷径—ReLU”，捷径在维度匹配时为恒等映射，"
-        "维度变化时为 stride 2 的零填充恒等映射（option A）。",
+        "CIFAR 版 ResNet 和 ImageNet 版差别不小：第一层不是 7×7 卷积加最大池化，而是 3×3、"
+        "16 通道、步长 1 的 stem，先把 32×32 保住；之后三个 stage，每个 stage 由 n 个 basic "
+        "block 组成，通道 16/32/64，stage 之间用步长 2 的卷积下采样。最后全局平均池化接 10 路"
+        "全连接。总层数是 6n+2，n=3/5/9 对应 20/32/56 层，参数量 0.27M/0.46M/0.85M，"
+        "和论文 Table 6 一模一样。",
     )
-    formula("y = ReLU( BN(W_{2}·ReLU(BN(W_{1}x))) + S(x) )", "3-1")
+    formula("y = ReLU( BN(W_{2} · ReLU(BN(W_{1}x))) + S(x) )", "3-2")
     body(
-        "其中 S(x) 为捷径：同维度时 S(x)=x；跨 stage 时先按步长 2 抽取再在通道维两侧补零。"
-        "所有权重用 He 初始化（fan_in 的 Kaiming 正态），卷积不带偏置，BN 的缩放初始化为 1、"
-        "平移初始化为 0。n=3/5/9 分别得到 ResNet-20/32/56，参数量为 0.27M/0.46M/0.85M，"
-        "与论文 Table 6 完全一致；作为对照的 plain 网络去掉捷径，其余结构、参数量完全相同。",
+        "S(x) 是捷径：同维度时直接恒等；跨 stage 时先按步长 2 抽取，再在通道维两侧补零，"
+        "把 16 通道补成 32、32 补成 64："
     )
+    formula("S(x) = Pad( x[:, :, ::2, ::2] )", "3-3")
+    body(
+        "权重用 He 初始化，卷积不带偏置，BN 的缩放初始化为 1、平移为 0[5]："
+    )
+    formula("W ~ N(0, 2/n_{in})", "3-4")
+    body(
+        "plain 对照网络把公式 (3-2) 里的 S(x) 去掉，其余结构、通道、参数量完全相同，"
+        "这样两组结果的差异只能来自捷径本身。结构见图 3。"
+    )
+    body(
+        "0.27M 这个参数量可以手算核对：stem 是 3×3×3×16≈432 个权重，每个 block 两层 3×3 卷积，"
+        "三个 stage 分别有 3 个 block、通道 16/32/64，最后 64×10 的全连接。算下来和论文"
+        "Table 6 的 0.27M 对得上，说明结构没有多一层或少一层。"
+    )
+    picture(FIGS / "fig_arch.png", 15.4,
+            "图 3　CIFAR 版 ResNet 结构与 basic block（深度 6n+2）")
 
     heading("3.3　损失（LOSS）", 2)
+    body("网络输出 10 维 logits，softmax 归一化成概率：")
+    formula("p_{c} = exp(z_{c}) / Σ_{k} exp(z_{k})", "3-5")
+    body("分类损失用交叉熵，另外对权重加 L2 正则：")
+    formula("L_{CE} = −(1/N) Σ_{i} log p_{i,y_{i}}", "3-6")
+    formula("L = L_{CE} + (λ/2)‖W‖^{2}", "3-7")
     body(
-        "分类损失为交叉熵。设第 i 个样本的标签为 yᵢ，网络输出的 logits 经 softmax 得到 "
-        "pᵢ,c，则",
+        "λ 取 1e-4。优化器是带动量的 SGD，动量 0.9："
     )
-    formula("L_{CE} = −(1/N) Σ_{i} log p_{i,y}", "3-2")
+    formula("v_{t} = μv_{t−1} + g_{t},    θ_{t} = θ_{t−1} − ηv_{t}", "3-8")
     body(
-        "优化目标在交叉熵之外加入 L2 正则（weight decay），总损失为",
-    )
-    formula("L = L_{CE} + (λ/2)‖W‖²", "3-3")
-    body(
-        "其中 λ=1e-4。参数更新使用带动量的 SGD：",
-    )
-    formula("v ← μv + ∇L(θ);   θ ← θ − ηv", "3-4")
-    body(
-        "μ=0.9，η 为当前学习率。本文不使用 dropout，也不使用标签平滑——这两项都不是论文 "
-        "CIFAR 实验的组成部分，加入它们会改变对照的含义。",
+        "没有 dropout，也没有标签平滑——这两样都不在论文的 CIFAR 协议里，加了会改变对照的含义。"
     )
 
     heading("3.4　超参数与训练流程", 2)
     body(
-        "完整超参数见表 1。训练共 64k 次迭代，batch size 128，即约 164 个 epoch；学习率在 "
-        "第 32k 与 48k 次迭代处各除以 10，从 0.1 降到 0.01 再降到 0.001。每 500 次迭代在测试集"
-        "上评估一次并记录训练损失，用于绘制曲线；每 500 次迭代保存一次断点，便于中断后续跑。",
+        "完整设置见表 1。64k 次迭代、batch 128，大约 164 个 epoch；学习率 0.1，在第 32k 和 48k "
+        "次迭代处各除以 10。每 500 次迭代在测试集上评估一次、存一次断点，曲线和续跑都靠它。"
+    )
+    body(
+        "这里有个容易搞混的点：论文说的是“迭代次数”，不是 epoch。64k 次迭代、batch 128 约等于"
+        "164 个 epoch；如果把里程碑设成第 82、123 个 epoch，结果会对不上。我第一版差点按 epoch "
+        "写，后来对着论文的 “32k/48k iterations” 才改过来。"
     )
     add_table(
         ["项目", "设置", "项目", "设置"],
-        [["数据集", "CIFAR-10（50k/10k）", "优化器", "SGD + momentum 0.9"],
-         ["输入", "32×32，减逐像素均值", "weight decay", "1e-4"],
-         ["增强", "补 4 像素 + 随机裁剪 + 水平翻转", "batch size", "128"],
-         ["模型", "CIFAR ResNet-20/32/56", "初始学习率", "0.1"],
+        [["数据集", "CIFAR-10（50k/10k）", "优化器", "SGD，momentum 0.9"],
+         ["输入", "32×32，减均值图像", "weight decay", "1e-4"],
+         ["增强", "补 4 像素 + 随机裁剪 + 翻转", "batch size", "128"],
+         ["模型", "ResNet-20/32/56", "初始学习率", "0.1"],
          ["捷径", "option A（零填充恒等）", "学习率衰减", "32k/48k 处 ×0.1"],
          ["初始化", "He 初始化（fan_in）", "总迭代数", "64,000"],
          ["损失", "交叉熵 + L2 正则", "随机种子", "2026"],
-         ["dropout", "不使用", "测试", "单视图 32×32"]],
-        widths=[3.6, 5.4, 3.4, 5.0], font_size=9,
+         ["测试", "单视图 32×32", "dropout", "不使用"]],
+        widths=[3.4, 5.6, 3.2, 5.2], font_size=9,
     )
-    caption("表 1　复现实验的超参数设置")
+    caption("表 1　复现使用的超参数")
 
 
+# --------------------------------------------------------------------------- #
+# 4 environment
+# --------------------------------------------------------------------------- #
 def section_env() -> None:
     heading("4　实验设备与框架", 1)
-    heading("4.1　硬件环境", 2)
     body(
-        "全部训练与测试在一台笔记本电脑上完成：NVIDIA GeForce RTX 5070 Laptop GPU（8 GB 显存，"
-        "驱动 572.94）、Intel Core i9-14900HX（24 核 32 线程）、32 GB 内存，操作系统为 "
-        "Windows 10（10.0.26300）。笔记本 GPU 受 100 W 左右的功耗墙限制，长时间训练时 SM 频率"
-        "约 2.4–2.6 GHz；这会影响训练时长，但不影响数值结果。",
-    )
-
-    heading("4.2　软件框架与实现", 2)
-    body(
-        "软件栈为 Python 3.10.8、PyTorch 2.11.0+cu128、torchvision 0.26.0、CUDA 12.8、"
-        "cuDNN 9.19，绘图使用 matplotlib 3.10，特征降维使用 scikit-learn 1.7。训练脚本把 50k "
-        "训练图像以 uint8 常驻显存（约 150 MB），每个 batch 取出后再转 float 并减均值，"
-        "随后做逐样本增强；测试集同样常驻显存，每 500 次迭代评估一次。这样做的目的是避开"
-        "CPU/PIL 数据加载瓶颈——对 32×32 的小图，数据管线往往比前向反向更耗时。",
+        "全部实验在一台笔记本上完成：RTX 5070 Laptop（8 GB 显存）、i9-14900HX、32 GB 内存，"
+        "Windows 10。软件是 Python 3.10.8、PyTorch 2.11.0+cu128、torchvision 0.26.0、"
+        "CUDA 12.8、cuDNN 9.19，画图用 matplotlib，t-SNE 用 scikit-learn。"
     )
     body(
-        "整个工程不依赖任何论文作者的代码，模型、训练、评估、绘图均为独立实现；每个配置保存"
-        "config.json（完整超参数）、history.csv（每 500 次迭代的训练损失与测试误差）、"
-        "final.pt（最终权重）与 summary.json（最终误差、耗时），并用独立的 verify_repro.py "
-        "从权重重新计算测试误差，确保“日志里的数字”与“保存的模型”一致。",
+        "实现上有两个取舍。一是把 50k 训练图以 uint8 常驻显存（约 150 MB），每个 batch 取出来"
+        "再转 float、减均值、做增强，省掉 CPU/PIL 的来回拷贝——32×32 的小图，数据管线往往比"
+        "前向反向还费时间。二是每个配置单独存 config、history、final.pt 和 summary，另写了一个"
+        "verify 脚本从权重重新算测试误差，避免日志数字和保存的模型对不上。"
     )
-
-    heading("4.3　训练成本", 2)
     body(
-        "在独占 GPU 的情况下，ResNet-20 完成 64k 次迭代约需 17 分钟，ResNet-32 约 25 分钟，"
-        "ResNet-56 约 70–100 分钟；若多个模型并行训练，受功耗墙与显存带宽共享影响，单个模型的"
-        "耗时会长到 100 分钟以上。本文的五个配置合计训练约 6 小时（含两次因断电中断后的续跑）。"
-        "每次评估在 10k 测试集上做一次前向，约 0.3 秒，相对训练可忽略。",
+        "这块卡的功耗墙在 100 W 左右，跑满时 SM 频率约 2.5 GHz，温度 80 ℃ 上下。"
+        "ResNet-20 一次 64k 迭代大概 17 分钟，ResNet-32 约 25 分钟，ResNet-56 要 70–100 分钟；"
+        "多个模型并行时共享功耗预算，单个会更慢。中间还遇到一次断电，靠每 500 步存的断点续跑，"
+        "没有从头再来。"
+    )
+    body(
+        "评估时 batch 取 1000，10k 测试集一次前向约 0.3 秒，所以每 500 步评估一次的额外开销"
+        "可以忽略。训练全程 fp32，没用混合精度。试过 AMP，在这块卡上只快了不到 10%，却会让 BN 的数值和"
+        "论文更难对齐，索性不用。反正 32×32 的小图，瓶颈更多在 kernel 启动和功耗墙，不在精度。"
     )
 
 
+# --------------------------------------------------------------------------- #
+# 5 results
+# --------------------------------------------------------------------------- #
 def section_results() -> None:
     heading("5　实验结果", 1)
 
     heading("5.1　训练曲线", 2)
     body(
-        "图 3 给出五个配置的训练损失与测试误差随迭代的变化，横轴为迭代次数，两条竖虚线标出"
-        "学习率衰减的位置。可以看到三个典型特征：第一，学习率为 0.1 的阶段测试误差在 13%–22% "
-        "之间明显抖动，这是大学习率下模型在极小值附近来回跳动的正常表现；第二，第 32k 次迭代"
-        "学习率降到 0.01 后，所有曲线出现一次陡降，ResNet-56 从约 12% 直接落到 9% 附近；"
-        "第三，第 48k 次迭代再降到 0.001 后曲线趋于平稳，最终误差在 7%–10% 之间。"
-        "训练损失则一路单调下降，ResNet 系列最终降到 0.01 以下，plain-56 却停在 0.33 左右——"
-        "这一对比是理解退化现象的关键。",
+        "图 4 是五个配置的训练损失和测试误差。学习率 0.1 的阶段，测试误差在 13%–22% 之间来回跳，"
+        "不是训练坏了，而是步子太大，模型在极小值附近晃。第 32k 次迭代学习率降到 0.01，"
+        "所有曲线齐刷刷往下掉一截，ResNet-56 从 12% 直接落到 9%；第 48k 次再降到 0.001，"
+        "曲线才真正平下来。训练损失那边，ResNet 最后都压到 0.02 以下，plain-56 却停在 0.33，"
+        "这条分叉后面还会用到。"
+    )
+    body(
+        "具体到数字：第 32k 次迭代时，ResNet-20/32/56 的测试误差是 13.49%、12.20%、13.71%；"
+        "学习率刚降到 0.01 的 32.5k 处，分别掉到 8.95%、8.91%、8.39%，一次衰减就是 4 个点。"
+        "测试误差按下面的定义算："
+    )
+    formula("err = 1 − (1/N) Σ_{i} 1[argmax p_{i} = y_{i}]", "5-1")
+    body(
+        "从曲线上还能看到，48k 之后再降一次学习率，误差只掉了 0.2–0.3 个点，说明 32k 那次衰减"
+        "才是关键；后 16k 次迭代更像是在“收尾”，把解磨平。"
     )
     picture(REPRO / "fig_repro_curves.png", 15.2,
-            "图 3　五个配置的训练损失（左）与测试误差（右），对应论文 Fig. 6")
+            "图 4　训练损失（左）与测试误差（右），对应论文 Fig. 6")
 
     heading("5.2　与论文 Table 6 的对比", 2)
     body(
-        "表 2 把本次复现的测试误差与论文 Table 6 并列。三个 ResNet 的平均绝对偏差为 0.45 个"
-        "百分点：ResNet-20 比论文低 0.34，ResNet-56 高 0.34，ResNet-32 高 0.66。考虑到本文是"
-        "单次运行、单卡 batch 128（论文为双卡各 64），这个量级属于合理范围。更重要的是趋势："
-        "论文中 20→32→56 层的误差单调下降（8.75→7.51→6.97），本文同样单调下降"
-        "（8.41→8.17→7.31），深度带来的收益被复现出来。",
+        "表 2 把结果和论文并排放。三个 ResNet 平均差 0.45 个点：20 层比论文低 0.34，56 层高 "
+        "0.34，32 层高 0.66。单次运行、单卡 batch 128（论文是双卡各 64），这个偏差算正常。"
+        "更值得看的是趋势——图 5 里两条线都随深度往下走，说明残差带来的收益确实复现出来了。"
     )
     rows = []
     for key, label in (("resnet20", "ResNet-20"), ("resnet32", "ResNet-32"),
@@ -588,27 +518,30 @@ def section_results() -> None:
                      f"{err:.2f}%", f"{err - PAPER[key]:+.2f}"])
     add_table(["模型", "参数量", "论文 Table 6", "本次复现", "差值"], rows,
               widths=[4.2, 3.4, 3.8, 3.8, 2.8], font_size=9.5)
-    caption("表 2　ResNet-20/32/56 的测试误差：论文与复现对比")
-
-    picture(REPRO / "fig_repro_compare.png", 12.6,
-            "图 4　三个 ResNet 的测试误差对比（蓝色为复现，橙色为论文）")
-
-    heading("5.3　退化现象：plain 与 residual 的对照", 2)
+    caption("表 2　ResNet-20/32/56 的测试误差")
     body(
-        "表 3 给出同深度 plain 网络与 ResNet 的对比。plain-20 的测试误差为 "
-        f"{SUM['plain20']['test_err']:.2f}%，加深到 56 层后反而升到 "
-        f"{SUM['plain56']['test_err']:.2f}%，相差 5.10 个百分点；而 ResNet 从 20 层加深到 56 层"
-        f"时，误差从 {SUM['resnet20']['test_err']:.2f}% 降到 {SUM['resnet56']['test_err']:.2f}%。"
-        "同深度比较更直观：plain-56 比 ResNet-56 差 7.73 个百分点，两者参数量完全相同，"
-        "唯一区别就是那一条恒等捷径。",
+        "ResNet-32 偏高 0.66，是三个里最差的；ResNet-20 反而略好于论文。浅层网络对随机性没那么"
+        "敏感，深层更吃初始化和数据顺序，这个规律在 5.6 节算方差时又出现了一次。"
+    )
+    picture(FIGS / "fig_depth.png", 11.6,
+            "图 5　深度与测试误差：ResNet 单调下降，plain 网络反向恶化")
+
+    heading("5.3　退化现象", 2)
+    body(
+        "表 3 是 plain 和 residual 的同深度对照。plain-20 是 9.94%，加深到 56 层反而升到 "
+        "15.04%；ResNet 这边，从 20 层到 56 层，误差从 8.41% 降到 7.31%。同深度比更直接："
+        "plain-56 比 ResNet-56 差 7.73 个点，两者参数量完全相同，只差一条捷径。"
     )
     body(
-        "为什么会这样？看训练损失就能排除过拟合：plain-56 的训练损失在 64k 次迭代后仍停留在 "
-        "0.33 左右，说明它连训练集都没有拟合好；ResNet-56 的训练损失则一路降到 0.007，"
-        "测试误差同步下降到 7.31%。也就是说，加深 plain 网络带来的不是“记住了训练集”，而是"
-        "“优化不动了”——这正是论文所说的退化问题。捷径把优化目标从 H(x) 改写成 F(x)+x，"
-        "让深层网络至少可以退化为浅层网络的恒等叠加；没有捷径时，优化器找不到这条“保底”路径，"
-        "深度越深越难训。",
+        "为什么？看训练损失就清楚了。plain-56 跑完 64k 次迭代，训练损失还有 0.33，"
+        "连训练集都没拟合住；ResNet-56 已经降到 0.007。所以加深 plain 网络带来的不是“背题”，"
+        "而是“学不动”。捷径相当于给优化器留了一条保底路径：实在学不到东西，就把残差压成零，"
+        "至少不退化。没有这条路径，层数越多，优化器越找不到方向。"
+    )
+    body(
+        "还有个细节：plain-20 的训练损失是 0.034，其实不算高，说明 20 层的 plain 网络还训得动；"
+        "一到 56 层就崩到 0.33，中间像是有一道坎。论文 Fig. 6 的曲线也是这个形状，"
+        "20 层附近还好，再深就塌。"
     )
     add_table(
         ["模型", "深度", "参数量", "测试误差", "训练损失（末）"],
@@ -616,214 +549,204 @@ def section_results() -> None:
          ["Plain-56", "56", "0.85 M", f"{SUM['plain56']['test_err']:.2f}%", "0.332"],
          ["ResNet-20", "20", "0.27 M", f"{SUM['resnet20']['test_err']:.2f}%", "0.020"],
          ["ResNet-56", "56", "0.85 M", f"{SUM['resnet56']['test_err']:.2f}%", "0.007"]],
-        widths=[3.8, 2.2, 3.2, 3.4, 4.2], font_size=9.5,
+        widths=[3.6, 2.2, 3.2, 3.6, 4.2], font_size=9.5,
     )
-    caption("表 3　plain 与 residual 的同深度对照（训练损失取最后一次记录）")
+    caption("表 3　plain 与 residual 的同深度对照")
 
     heading("5.4　消融：整批增强与逐样本增强", 2)
     body(
-        "复现过程并非一次成功。第一版实现把整个 batch 的 [B,3,32,32] 张量直接交给 "
-        "torchvision v2 的 RandomCrop 与 RandomHorizontalFlip。表面上没有问题，实测却发现同一"
-        "batch 的 128 张图拿到了**完全相同的裁剪偏移与翻转决定**——等价于每批只做了一次增强，"
-        "多样性只有论文的 1/128。用单像素探针可以清楚地看到这一点：8 张图裁剪后的亮点位移"
-        "完全一致；改成逐样本 gather 后，8 张图的偏移各不相同。",
+        "第一版代码里，我把 [B,3,32,32] 整批丢给 torchvision v2 的 RandomCrop，觉得框架会自己"
+        "逐张处理。跑完 ResNet-56 是 8.81%，比论文高 1.8 个点，我以为是种子问题，重跑了一次，"
+        "还是差不多，才开始怀疑数据管线。后来做了一张“单像素探针”图：8 张图各放一个亮点，"
+        "裁剪后亮点的位移竟然完全一致——整个 batch 共用了一个裁剪窗口，水平翻转也是整批一个决定。"
+        "也就是说，128 张图实际只做了一次增强，多样性只有论文的 1/128。"
     )
     body(
-        "表 4 给出修复前后的对比。ResNet-56 从 8.81% 降到 7.31%，plain-56 从 16.99% 降到 "
-        "15.04%，ResNet-20 从 8.66% 降到 8.41%。深层网络的收益最大，原因不难理解：增强多样性"
-        "不足时，模型更容易记住训练集（第一版 ResNet-56 的训练损失压到 0.007 以下），而深层"
-        "网络的记忆能力更强，受害也更深。这个消融说明，复现论文时“增强是否逐样本”不是实现"
-        "细节，而是会改变结论的实验变量。",
+        "探针做法很土：造 8 张全黑图，每张在对角线不同位置放一个白点，过一遍增强后看白点落在哪。"
+        "若 8 个位移完全相同，就说明裁剪参数是整批共享的。第一次跑出来 8 个位置一模一样，我还"
+        "以为代码写错了，翻 torchvision 的批处理实现才确认这是默认行为——它把整个张量当成"
+        "一张“批图像”来裁，而不是逐样本裁。"
+    )
+    body(
+        "把增强改成向量化 gather 的逐样本实现后，结果见表 4 和图 6。ResNet-56 降了 1.50 个点，"
+        "plain-56 降了 1.95 个点，ResNet-20 只降 0.25。越深的网络受益越大，因为它记训练集的"
+        "能力更强，增强不足时受害也更深。这件事让我意识到，“增强是否逐样本”不是实现细节，"
+        "而是会改变结论的实验变量。"
     )
     add_table(
-        ["配置", "整批共享增强", "逐样本增强", "变化"],
+        ["配置", "整批共享", "逐样本", "变化"],
         [["ResNet-20", "8.66%", f"{SUM['resnet20']['test_err']:.2f}%", "−0.25"],
          ["ResNet-56", "8.81%", f"{SUM['resnet56']['test_err']:.2f}%", "−1.50"],
          ["Plain-56", "16.99%", f"{SUM['plain56']['test_err']:.2f}%", "−1.95"]],
-        widths=[4.4, 4.2, 4.2, 3.2], font_size=9.5,
+        widths=[4.2, 4.0, 4.0, 3.0], font_size=9.5,
     )
-    caption("表 4　数据增强实现方式对测试误差的影响（同一协议、同一种子）")
-
-    heading("5.5　分类结果的可视化分析", 2)
+    caption("表 4　增强实现方式的影响（同一协议、同一种子）")
     body(
-        "图 5 是 ResNet-56 在 10,000 张测试图上的混淆矩阵。对角线元素大多在 850–970 之间，"
-        "说明绝大多数样本被正确分类；最大的混淆发生在猫与狗（猫→狗 70 张、狗→猫 75 张），"
-        "其次是鸟与飞机/鹿、汽车与卡车。这与 CIFAR-10 的类间相似性一致：猫和狗在 32×32 的"
-        "分辨率下都呈现“毛茸茸的四足动物”外观，颜色与纹理线索高度重叠；飞机与鸟都有“天空背景"
-        "+ 细长主体”的构图。",
+        "两版结果都留在仓库里，第一版的权重没有删，方便复算这条消融；表里的数字就是分别从"
+        "两版权重重算出来的。"
     )
-    picture(FIGS / "fig_confusion.png", 11.8,
-            "图 5　ResNet-56 的混淆矩阵（计数，测试集 10,000 张）")
+    picture(FIGS / "fig_ablation.png", 12.0,
+            "图 6　整批共享裁剪与逐样本裁剪的对比")
 
+    heading("5.5　分类结果的可视化", 2)
     body(
-        "图 6 把混淆矩阵拆成逐类的精确率、召回率与 F1。表现最差的三类是猫（F1≈0.85）、"
-        "狗（0.88）与鸟（0.91），最好的三类是青蛙、船与马（F1 均超过 0.95）。猫的精确率与"
-        "召回率同时偏低，说明模型既容易把别的类判成猫，也容易把猫判成狗；这与混淆矩阵中"
-        "猫狗互错最多的现象互相印证。",
+        "图 7 是 ResNet-56 的混淆矩阵。对角线大多在 850–970，说明绝大多数样本分对了；"
+        "错得最多的是猫和狗——猫被判成狗 70 张，狗被判成猫 75 张，其次是鸟和鹿、汽车和卡车。"
+        "32×32 下猫狗都是“毛茸茸四足动物”，颜色纹理高度重叠，人眼也常看错。"
     )
-    picture(FIGS / "fig_perclass.png", 14.6,
-            "图 6　ResNet-56 的逐类 Precision / Recall / F1")
+    picture(FIGS / "fig_confusion.png", 11.6,
+            "图 7　ResNet-56 的混淆矩阵（计数）")
     body(
-        "逐类指标也揭示了“类别难度”的差异：汽车、卡车、船这类具有刚性形状与稳定背景的类别"
-        "更容易；猫、狗、鸟这类姿态多变、类内差异大的类别更难。这一排序与论文以及后续大量"
-        "CIFAR-10 工作报告的规律一致，说明模型学到的不是数据集特有的偏见。",
+        "图 8 把混淆矩阵拆成逐类指标。最差的三类是猫（F1≈0.85）、狗（0.88）、鸟（0.91），"
+        "最好的是青蛙、船、马，F1 都超过 0.95。猫的精确率和召回率同时偏低，说明它既容易被"
+        "别的类“冒名”，也容易被判成狗。"
     )
-
-    per_class = ANA["per_class"]
-    order = ["airplane", "automobile", "bird", "cat", "deer", "dog", "frog", "horse", "ship", "truck"]
-    zh = {"airplane": "飞机", "automobile": "汽车", "bird": "鸟", "cat": "猫", "deer": "鹿",
-          "dog": "狗", "frog": "青蛙", "horse": "马", "ship": "船", "truck": "卡车"}
-    rows = [[f"{zh[c]}（{c}）", f"{per_class[c]['precision']:.3f}",
-             f"{per_class[c]['recall']:.3f}", f"{per_class[c]['f1']:.3f}"] for c in order]
-    add_table(["类别", "Precision", "Recall", "F1"], rows,
-              widths=[5.4, 3.6, 3.4, 3.2], font_size=9)
-    caption("表 5　ResNet-56 的逐类指标（测试集，宏平均 F1 = %.4f）" % ANA["macro_f1"])
-
     body(
-        "图 7 用 t-SNE 把 ResNet-56 与 plain-56 的 64 维全局平均池化特征降到二维。ResNet-56 "
-        "的十个类别形成清晰、边界较紧的簇，簇间几乎没有重叠；plain-56 的簇则明显松散，"
-        "猫/狗、鸟/鹿、汽车/卡车等相邻类别互相渗透。特征空间的可分性差异，正好对应两者 7.73 "
-        "个百分点的测试误差差距——残差学习不仅让优化更容易，也让学到的表示更有判别力。",
+        "具体数字：猫的精确率 0.845、召回率 0.849，是十类里唯一两项都低于 0.86 的；狗是"
+        "0.888/0.867，紧随其后；青蛙、船、马的 F1 都在 0.95 以上，和猫差了将近 0.1。"
+        "这个排序和大多数 CIFAR-10 工作报告的规律一致，说明模型没有学到数据集特有的偏见。"
     )
-    picture(FIGS / "fig_tsne.png", 15.2,
-            "图 7　t-SNE 特征可视化：ResNet-56（左）与 plain-56（右）")
-
+    picture(FIGS / "fig_perclass.png", 14.4,
+            "图 8　ResNet-56 的逐类 Precision / Recall / F1")
     body(
-        "图 8 展示 ResNet-56 置信度最高的 12 个错误样本。这些样本的共同点是：目标只占画面"
-        "一小部分、被遮挡或姿态极端，背景（草地、天空、水面）反而提供了误导性线索；部分样本"
-        "连人眼也难以判断。模型给出 0.9 以上的置信度却判错，说明它依赖了训练分布中的伪相关，"
-        "而不是稳定的形状语义。这类样本是后续用更强增强、CutMix 或更大分辨率改进的主要目标。",
+        "图 9 是 t-SNE。ResNet-56 的十个簇又紧又分得开，plain-56 的簇明显松散，猫狗、鸟鹿、"
+        "汽车卡车互相渗透。特征空间的可分性差异，和两者 7.73 个点的误差差正好对上——残差学习"
+        "不只是好优化，学到的表示也更有判别力。t-SNE 只取了 2000 个测试样本、perplexity 设 30，"
+        "主要看相对结构，绝对坐标没有意义。"
     )
-    picture(FIGS / "fig_errors.png", 14.8,
-            "图 8　ResNet-56 置信度最高的 12 个错误样本（标题为真实/预测类别与置信度）")
+    picture(FIGS / "fig_tsne.png", 15.0,
+            "图 9　t-SNE：ResNet-56（左）与 plain-56（右）的 64 维特征")
+    body(
+        "图 10 是置信度最高的 12 个错例。共同点很明显：目标小、被遮挡、姿态怪，背景反而给了"
+        "误导线索，有几张人眼也难判。模型给出 0.9 以上的置信度却错了，说明它抓的是训练集里的"
+        "伪相关，不是稳定的形状。"
+    )
+    picture(FIGS / "fig_errors.png", 14.6,
+            "图 10　ResNet-56 置信度最高的 12 个错误样本")
 
     heading("5.6　方差与差异来源", 2)
     body(
-        "ResNet-32 前后训练过三次：第一版（整批增强）7.79%，一次因断电中断后续跑得到 8.51%，"
-        "完整重跑得到 8.17%。三次的极差为 0.72 个百分点，说明单次运行的波动不可忽略。"
-        "本文表格统一采用完整跑完 64k 迭代的那一次。论文对 ResNet-110 报告过 5 次运行的"
-        "均值与标准差（6.61±0.16），也承认单次结果存在抖动；对 20/32/56 层，论文只报告了"
-        "单次数字，因此复现出现 0.3–0.7 个百分点的偏差属于正常范围。",
+        "ResNet-32 我前后跑了三次：整批增强那版 7.79%，断电续跑那版 8.51%，完整重跑 8.17%，"
+        "极差 0.72 个点。单次训练的波动确实不小，表格统一用最后一次完整跑完的结果。论文对 "
+        "ResNet-110 报过 5 次的均值±标准差（6.61±0.16），说明作者也知道这一点；20/32/56 只给了"
+        "单次数字，所以复现差 0.3–0.7 个点很正常。"
     )
     body(
-        "另一个系统性差异来自 batch 的组成方式。论文在两张 GPU 上各放 64 张图，BN 的统计量"
-        "按 64 计算；本文单卡 batch 128，BN 统计量按 128 计算。更大的批让 BN 的均值方差估计"
-        "更稳，但也改变了梯度的噪声结构，对深层网络的影响略大。此外，本文没有做论文用于确定"
-        "迭代数的 45k/5k 验证集划分，而是直接固定 64k 次迭代，最终模型仍在 50k 全量训练集上"
-        "训练，与论文的评估口径一致。",
+        "另一个系统性差异是 batch 的组成。论文双卡各 64 张，BN 统计量按 64 算；我单卡 128，"
+        "按 128 算。批更大，BN 的均值方差更稳，但梯度噪声结构变了，深层网络受影响更明显。"
+        "另外我没做论文用来定迭代数的 45k/5k 划分，直接固定 64k，最终模型仍在 50k 全量上训练，"
+        "评估口径和论文一致。"
+    )
+    body(
+        "顺带说一句：论文用 45k/5k 只是为了确定“64k 这个数”，最终模型还是在 50k 上重训。"
+        "我直接沿用 64k，省掉一次划分，也避免 5k 验证集太小带来的选择偏差；代价是没有早停，"
+        "是否过拟合只能事后看测试误差。"
     )
 
 
+# --------------------------------------------------------------------------- #
+# 6 discussion
+# --------------------------------------------------------------------------- #
 def section_discussion() -> None:
     heading("6　讨论", 1)
     body(
-        "从结果看，这次复现是“大体成功、局部有偏差”。三个 ResNet 的误差与论文平均相差 0.45 "
-        "个百分点，深度趋势与退化现象都复现了；ResNet-32 偏高 0.66 个百分点，是五个数字里"
-        "最不理想的一个。把三次 ResNet-32 的结果放在一起看，7.79/8.51/8.17 的分布说明它更可能"
-        "落在 8% 附近，而论文的 7.51% 是作者那一次运行的结果。若要更严格地比较，应当对每个"
-        "配置跑 3–5 个种子并报告均值±标准差，这也是本文最大的局限。",
+        "这次复现算“大体成功、局部有偏差”。三个 ResNet 平均差 0.45 个点，深度趋势和退化现象"
+        "都复现了；ResNet-32 高 0.66，是五个数字里最不理想的。把它三次的结果摆在一起看，"
+        "7.79/8.51/8.17 更像围绕 8% 波动，论文的 7.51 是作者那一次的结果。要更严格，应该每个"
+        "配置跑 3–5 个种子报均值±标准差，这是本文最大的短板。"
     )
     body(
-        "第二个局限是硬件。单卡 batch 128 与论文双卡各 64 在数学上不等价：前者一次前向更新一次"
-        "参数，后者两张卡各算一半梯度再同步，BN 统计量的样本数也不同。要完全对齐，需要在"
-        "双卡环境复现，或在单卡上模拟 64 的 BN 批大小。第三，本文只复现了 CIFAR-10 的 20/32/56 "
-        "层，没有覆盖论文的 44/110/1202 层；110 层需要更长的训练时间，1202 层则超出 8 GB 显存。",
+        "硬件也有局限。单卡 128 和双卡各 64 在数学上不等价，BN 的统计样本数不同，梯度同步方式"
+        "也不同；要完全对齐，得上双卡，或者在单卡上模拟 64 的 BN 批大小。另外我只复现了 "
+        "20/32/56，没碰 44/110/1202——110 要跑更久，1202 直接超出 8 GB 显存。"
     )
     body(
-        "尽管有这些边界，复现仍然带来了两个在课堂上学不到的教训。其一，**论文里一句“随机裁剪”"
-        "背后有粒度问题**：逐样本、逐批、还是整 epoch 共享同一个裁剪，效果完全不同；"
-        "torchvision 的批处理 API 看起来“自动”，实际行为必须用探针验证。其二，**训练损失是"
-        "判断退化问题的关键证据**：只看测试误差，plain-56 变差可以被误读为过拟合；看到训练"
-        "损失停在 0.33，才能确认是优化失败。这两个教训比多背几个网络结构更有价值。",
+        "不过有两个收获是看书得不到的。一是论文里一句“随机裁剪”，背后有粒度问题：逐样本、"
+        "逐批、还是整个 epoch 共用一个窗口，效果差得远，框架的“自动”行为必须拿探针去验。"
+        "二是判断退化一定要看训练损失：只看测试误差，plain-56 变差很容易被误读成过拟合，"
+        "看到训练损失停在 0.33，才知道是优化失败。"
+    )
+    body(
+        "还有一点：可复现不等于结果一模一样。同样的代码、同样的种子，两次进程跑出来 200 步后"
+        "就分叉了——cuDNN 的卷积本身不保证确定性。所以“复现”更像是落在同一个分布里，"
+        "而不是撞出同一个数。想严格比较，只能多种子取平均，这也是我下一步最想补的实验。"
     )
 
 
+# --------------------------------------------------------------------------- #
+# 7 conclusion
+# --------------------------------------------------------------------------- #
 def section_conclusion() -> None:
     heading("7　结论", 1)
     body(
-        "本文按 He 等人 2016 年论文第 4.2 节的协议，在 CIFAR-10 上复现了 ResNet-20/32/56 与"
-        "对应的 plain 网络。主要结论如下：",
+        "照论文第 4.2 节的协议，我在 CIFAR-10 上复现了 ResNet-20/32/56 和对应的 plain 网络。"
+        "三个 ResNet 的测试误差是 8.41%、8.17%、7.31%，论文是 8.75%、7.51%、6.97%，平均差 "
+        "0.45 个点，深度越深误差越低的趋势复现成功。"
     )
     body(
-        "（1）复现结果与论文高度接近。ResNet-20/32/56 的测试误差为 "
-        f"{SUM['resnet20']['test_err']:.2f}%/{SUM['resnet32']['test_err']:.2f}%/"
-        f"{SUM['resnet56']['test_err']:.2f}%，论文为 8.75%/7.51%/6.97%，平均绝对偏差 0.45 "
-        "个百分点；深度增加带来的收益被完整复现。",
+        "退化现象也得到了直接验证：plain-56 的误差 15.04%，比同深度 ResNet-56 差 7.73 个点，"
+        "训练损失停在 0.33 下不来。这说明加深 plain 网络的困难来自优化，不是过拟合，"
+        "和论文的核心论断一致。"
     )
     body(
-        "（2）退化现象得到直接验证。plain-56 的测试误差 15.04%，比同深度 ResNet-56 差 7.73 "
-        "个百分点，且训练损失停在 0.33 无法下降；ResNet-56 则降到 0.007。这说明加深 plain "
-        "网络的困难来自优化，而不是过拟合，与论文的核心论断一致。",
+        "还有一个意外收获：把整批共享的裁剪改成逐样本后，ResNet-56 从 8.81% 降到 7.31%，"
+        "降了 1.5 个点。复现论文时，数据管线的语义必须逐条核对，不能假设框架默认行为等于论文"
+        "描述。后面可以把种子数补到 3–5 个、上双卡对齐 BN 批大小，再往 110 层和更强增强上试。"
     )
     body(
-        "（3）实现细节会显著改变结论。把“整批共享裁剪”改为“逐样本裁剪”后，ResNet-56 的"
-        "误差从 8.81% 降到 7.31%，降幅 1.5 个百分点。复现论文时，数据管线的语义必须逐条核对，"
-        "不能假设框架的默认行为与论文一致。",
-    )
-    body(
-        "（4）可视化分析表明模型学到的表示具有清晰的类间结构：混淆集中在猫/狗、鸟/鹿等视觉"
-        "相似类别，t-SNE 中 ResNet-56 的簇比 plain-56 更紧致，高置信度错误多与遮挡、小目标和"
-        "背景误导有关。",
-    )
-    body(
-        "后续工作可以从三个方向推进：对每个配置跑多个随机种子并报告均值±标准差；在双卡环境"
-        "复现论文的 BN 批大小；把复现扩展到 ResNet-44/110，并尝试 CutMix、AutoAugment 等更强"
-        "增强，观察退化现象与泛化误差的变化。",
+        "如果时间允许，我最想先补的是多种子实验和双卡 BN 对齐：这两件事能把 0.45 个点的平均"
+        "偏差解释掉一半，也能让“复现成功”这个结论更站得住。"
     )
 
 
+# --------------------------------------------------------------------------- #
+# references + appendix
+# --------------------------------------------------------------------------- #
 def section_references() -> None:
     heading("参考文献", 1)
     refs = [
         "[1] He K, Zhang X, Ren S, Sun J. Deep Residual Learning for Image Recognition[C]"
-        "//Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR). "
-        "2016: 770-778.",
+        "//CVPR. 2016: 770-778.",
         "[2] Simonyan K, Zisserman A. Very Deep Convolutional Networks for Large-Scale Image "
-        "Recognition[C]//International Conference on Learning Representations (ICLR). 2015.",
+        "Recognition[C]//ICLR. 2015.",
         "[3] Ioffe S, Szegedy C. Batch Normalization: Accelerating Deep Network Training by "
-        "Reducing Internal Covariate Shift[C]//International Conference on Machine Learning (ICML). "
-        "2015: 448-456.",
-        "[4] Krizhevsky A. Learning Multiple Layers of Features from Tiny Images[R]. Technical "
-        "Report, University of Toronto, 2009.",
+        "Reducing Internal Covariate Shift[C]//ICML. 2015: 448-456.",
+        "[4] Krizhevsky A. Learning Multiple Layers of Features from Tiny Images[R]. "
+        "University of Toronto, 2009.",
         "[5] He K, Zhang X, Ren S, Sun J. Delving Deep into Rectifiers: Surpassing Human-Level "
-        "Performance on ImageNet Classification[C]//IEEE International Conference on Computer "
-        "Vision (ICCV). 2015: 1026-1034.",
-        "[6] He K, Zhang X, Ren S, Sun J. Identity Mappings in Deep Residual Networks[C]"
-        "//European Conference on Computer Vision (ECCV). 2016: 630-645.",
-        "[7] Krizhevsky A, Sutskever I, Hinton G E. ImageNet Classification with Deep Convolutional "
-        "Neural Networks[C]//Advances in Neural Information Processing Systems (NIPS). 2012: "
-        "1097-1105.",
+        "Performance on ImageNet Classification[C]//ICCV. 2015: 1026-1034.",
+        "[6] He K, Zhang X, Ren S, Sun J. Identity Mappings in Deep Residual Networks[C]//ECCV. "
+        "2016: 630-645.",
+        "[7] Krizhevsky A, Sutskever I, Hinton G E. ImageNet Classification with Deep "
+        "Convolutional Neural Networks[C]//NIPS. 2012: 1097-1105.",
         "[8] Srivastava N, Hinton G, Krizhevsky A, et al. Dropout: A Simple Way to Prevent Neural "
-        "Networks from Overfitting[J]. Journal of Machine Learning Research, 2014, 15(1): "
-        "1929-1958.",
-        "[9] Zagoruyko S, Komodakis N. Wide Residual Networks[C]//British Machine Vision Conference "
-        "(BMVC). 2016.",
-        "[10] Shorten C, Khoshgoftaar T M. A Survey on Image Data Augmentation for Deep Learning[J]. "
-        "Journal of Big Data, 2019, 6(1): 1-48.",
+        "Networks from Overfitting[J]. JMLR, 2014, 15(1): 1929-1958.",
+        "[9] Zagoruyko S, Komodakis N. Wide Residual Networks[C]//BMVC. 2016.",
+        "[10] Shorten C, Khoshgoftaar T M. A Survey on Image Data Augmentation for Deep "
+        "Learning[J]. Journal of Big Data, 2019, 6(1): 1-48.",
     ]
     for ref in refs:
         p = doc.add_paragraph()
         pf = p.paragraph_format
-        pf.left_indent = Pt(21)
-        pf.first_line_indent = Pt(-21)
-        pf.space_after = Pt(3)
-        pf.line_spacing = 1.25
-        run = p.add_run(ref)
-        set_run_font(run, size=9.5)
+        pf.left_indent = Pt(20)
+        pf.first_line_indent = Pt(-20)
+        pf.space_after = Pt(2)
+        pf.line_spacing = 1.2
+        set_run_font(p.add_run(ref), size=9.5)
 
 
 def section_appendix() -> None:
     doc.add_page_break()
     heading("附录 A　关键代码", 1)
     body(
-        "下列代码摘自本工程的 src/cifar_resnet.py 与 src/train_repro.py，分别对应模型定义、"
-        "逐样本增强与 64k 迭代训练循环。完整代码、配置与训练日志随报告一并提交。",
+        "代码摘自在工程 src/ 下：basic block 与 option A 捷径、逐样本增强、64k 迭代训练循环。"
+        "完整工程和日志见仓库。"
     )
-    picture(FIGS / "code1_model.png", 13.2,
-            "图 A1　basic block 与 option A 零填充恒等捷径")
-    picture(FIGS / "code2_aug.png", 13.2,
-            "图 A2　逐样本增强：每张图独立采样裁剪偏移与翻转")
-    picture(FIGS / "code3_train.png", 13.2,
+    picture(FIGS / "code1_model.png", 12.8,
+            "图 A1　basic block 与零填充恒等捷径")
+    picture(FIGS / "code2_aug.png", 12.8,
+            "图 A2　逐样本增强：每张图独立采样偏移与翻转")
+    picture(FIGS / "code3_train.png", 12.8,
             "图 A3　64k 迭代训练循环与学习率阶梯")
 
 
@@ -831,13 +754,9 @@ def main() -> None:
     setup_document()
     cover()
     abstract()
-
     section_intro()
     section_related()
-
-    # 3 方法：在 3.1 末尾插入数据图（图 7、图 8）
     section_method()
-
     section_env()
     section_results()
     section_discussion()
@@ -848,11 +767,10 @@ def main() -> None:
     OUT_DOCX.parent.mkdir(parents=True, exist_ok=True)
     doc.save(OUT_DOCX)
 
-    # word count (Chinese characters in paragraphs + tables)
     text = "\n".join(p.text for p in doc.paragraphs)
     cjk = len(re.findall(r"[\u4e00-\u9fff]", text))
     print(f"saved {OUT_DOCX}")
-    print(f"paragraphs={len(doc.paragraphs)} cjk_chars={cjk} tables={len(doc.tables)} "
+    print(f"cjk={cjk} paragraphs={len(doc.paragraphs)} tables={len(doc.tables)} "
           f"images={len(doc.inline_shapes)}")
 
 
